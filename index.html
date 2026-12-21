@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><script defer src="/engineering-toolbox/appearance.js?v=6"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#12354b">
+  <meta name="theme-color" content="#102d40">
   <meta name="description" content="由重量與比熱估算熱容，匯入實測溫度並擬合電池一階熱 RC。">
   <title>電池熱 RC 實驗室</title>
   <link rel="icon" type="image/png" sizes="192x192" href="./rc-logo-192-v1.png">
@@ -84,7 +84,11 @@ header.tool-hero h1{font-size:28px!important;line-height:1.25!important}
 header.tool-hero h1{font-size:25px!important}
 .tool-home-link,.tool-install{font-size:15px!important}
 }
-</style></head>
+</style>  <style>
+    .file-line { flex-wrap: wrap; }
+    .file-line span { min-width: 0; white-space: normal; overflow-wrap: anywhere; overflow: visible; font-size: 16px; }
+  </style>
+</head>
 <body>
   <header class="tool-hero"><div class="tool-hero-nav"><a class="tool-home-link" href="https://pmebruce.github.io/engineering-toolbox/">← 工程工具箱</a><button class="tool-install" type="button" onclick="if(window.matchMedia('(display-mode: standalone)').matches){this.textContent='已安裝'}else{alert('iPhone：請點 Safari 的「分享」，再選「加入主畫面」。\\nAndroid：請在瀏覽器選單選擇「安裝應用程式」。')}">加入主畫面</button></div><div class="tool-hero-main"><img class="tool-hero-logo" src="./rc-logo-192-v1.png" alt=""><div class="tool-hero-copy"><div class="tool-kicker">BATTERY / THERMAL RC</div><h1>電池熱 RC 實驗室</h1></div></div><p class="tool-hero-description">用重量與比熱建立初值，再由溫度曲線擬合等效熱阻與熱容。</p></header><main><section class="workspace-head scope-only"><label class="scope-field">模型層級 <select id="scope"><option value="cell" selected>Cell</option><option value="module">Module</option><option value="cabinet">Cabinet</option></select></label></section>
     <div class="layout">
