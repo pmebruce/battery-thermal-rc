@@ -77,7 +77,7 @@ function readSamples(){
   if(it<0||iy<0||it===iy)throw new Error("請選擇不同的時間與溫度欄位");
   let pulse=null;
   if(ip<0){const power=finiteField($("heat-constant").value,"加熱功率"),start=finiteField($("heat-start").value,"開始時間"),stop=finiteField($("heat-stop").value,"停止時間");
-    if(power===0||start<0||stop<=start)throw new Error("淨發熱功率不可為 0，停止時間須晚於開始時間");
+    if(power!==0&&(start<0||stop<=start))throw new Error("停止時間須晚於開始時間");
     pulse={power,start,stop};
   }
   const ambientDefault=ia<0?finiteField($("ambient-constant").value,"固定環境溫度"):null;
@@ -89,8 +89,8 @@ function readSamples(){
   }));
   for(let i=1;i<samples.length;i++)if(samples[i].t<=samples[i-1].t)throw new Error("時間必須嚴格遞增；第 "+(i+2)+" 列有重複或倒退");
   if(!samples.some(s=>Math.abs(s.y-samples[0].y)>0.15))throw new Error("量測溫度變化太小，無法辨識熱 RC");
-  if(ip>=0&&!samples.some(s=>Math.abs(s.p)>0))throw new Error("發熱功率欄位全為 0，無法同時辨識 R 與 C");
-  if(pulse&&(pulse.stop<=samples[0].t||pulse.start>=samples.at(-1).t))throw new Error("加熱區間沒有落在量測時間內");
+
+  if(pulse&&pulse.power!==0&&(pulse.stop<=samples[0].t||pulse.start>=samples.at(-1).t))throw new Error("加熱區間沒有落在量測時間內");
   return {samples,pulse};
 }
 // The input is held constant over each interval; pulse transitions are split exactly.
@@ -136,17 +136,41 @@ function nelderMead(initial,data){
   }
   const best=[0,1,2].sort((a,b)=>f[a]-f[b])[0];return {x:simplex[best],mse:f[best]};
 }
+// With zero interval heat input only the product R*C affects the trajectory.
+function fitTimeConstant(data){
+  const rows=data.samples, duration=rows.at(-1).t-rows[0].t;
+  const minDt=rows.slice(1).reduce((v,r,i)=>Math.min(v,r.t-rows[i].t),Infinity);
+  const lo=Math.log(minDt/100), step=(Math.log(duration*1e4)-lo)/80;
+  const score=x=>{
+    const model=simulate(data,1,Math.exp(x));
+    return model.reduce((sum,y,i)=>sum+(y-rows[i].y)**2,0)/rows.length;
+  };
+  const scores=Array.from({length:81},(_,i)=>score(lo+i*step));
+  const best=scores.indexOf(Math.min(...scores));
+  if(best<=0||best===80||!Number.isFinite(scores[best]))
+    throw Error("無法從這段資料穩定辨識時間常數，請檢查環境溫度與取樣時間。");
+  let left=lo+(best-1)*step,right=lo+(best+1)*step;
+  for(let i=0;i<60;i++){
+    const d=(right-left)/3;
+    if(score(left+d)<score(right-d))right-=d;else left+=d;
+  }
+  const tau=Math.exp((left+right)/2),model=simulate(data,1,tau);
+  const errors=model.map((v,i)=>Math.abs(v-rows[i].y));
+  return {R:null,C:null,tau,model,data,mae:errors.reduce((a,b)=>a+b,0)/rows.length,max:Math.max(...errors)};
+}
 function fit(data){
+  const driven=data.pulse?data.pulse.power!==0:data.samples.slice(0,-1).some(s=>s.p!==0);
+  if(!driven)return fitTimeConstant(data);
   const b=bomCapacity();
   const c0=Number.isFinite(b.total)&&b.total>0?b.total:2000;
-  const s=data.samples, positive=data.pulse?Math.abs(data.pulse.power):Math.max(...s.map(x=>Math.abs(x.p)));
+  const s=data.samples, positive=data.pulse?Math.abs(data.pulse.power):Math.max(...s.slice(0,-1).map(x=>Math.abs(x.p)));
   const span=Math.max(...s.map(x=>x.y))-Math.min(...s.map(x=>x.y));
   const r0=Math.max(.0001,span/Math.max(positive,1));
   const starts=[[r0,c0],[r0*.3,c0],[r0*3,c0],[r0,c0*.15],[r0,c0*5]];
   const best=starts.map(v=>nelderMead(v.map(Math.log),data)).sort((a,b)=>a.mse-b.mse)[0];
   const R=Math.exp(best.x[0]),C=Math.exp(best.x[1]),model=simulate(data,R,C);
   const errors=model.map((v,i)=>Math.abs(v-s[i].y));
-  return {R,C,model,data,mae:errors.reduce((a,b)=>a+b,0)/errors.length,max:Math.max(...errors),bom:b};
+  return {R,C,tau:R*C,model,data,mae:errors.reduce((a,b)=>a+b,0)/errors.length,max:Math.max(...errors),bom:b};
 }
 function svgEl(tag,attrs,text){
   const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
@@ -178,6 +202,12 @@ function drawChart(result){
 }
 function assessment(f){
   const b=bomCapacity(),a=$("assessment");
+  if(f.R===null){
+    a.className="assessment warning";
+    a.textContent="有效時間區間沒有發熱輸入，僅能估計時間常數 τ。最後一筆功率沒有後續區間。若要分別求 R 和 C，請加入已知功率的加熱段。";
+    if(f.max>1.5)a.textContent+=" 最大誤差偏大，請核對環境溫度與熱源。";
+    return;
+  }
   let notes=[];
   if(b.total>0){
     const ratio=f.C/b.total;
@@ -186,7 +216,7 @@ function assessment(f){
   }else notes.push("可輸入重量與比熱，檢查熱容的物理量級。");
   const range=Math.max(...f.data.samples.map(x=>x.y))-Math.min(...f.data.samples.map(x=>x.y));
   if(f.max>Math.max(1.5,range*.1))notes.push("最大誤差偏大；一階模型可能不足以描述測點與冷卻路徑。");
-  const powers=f.data.samples.map(s=>f.data.pulse?(s.t>=f.data.pulse.start&&s.t<f.data.pulse.stop?f.data.pulse.power:0):s.p);
+  const powers=f.data.samples.slice(0,-1).map(s=>f.data.pulse?(s.t>=f.data.pulse.start&&s.t<f.data.pulse.stop?f.data.pulse.power:0):s.p);
   if(!powers.some(p=>p===0))notes.push("資料沒有停止發熱的冷卻段，R 與 C 可能難以分開辨識。");
   if($("scope").value==="cabinet")notes.push("整櫃擬合值是此測點的等效熱容，不等於全櫃材料總熱容。");
   a.textContent=notes.join(" ");a.className="assessment"+((b.total>0&&(f.C/b.total<.5||f.C/b.total>2)||f.max>Math.max(1.5,range*.1))?" warning":"");
@@ -202,12 +232,22 @@ function updateScope(){
 }
 function renderFit(f){
   lastFit=f;$("r-value").textContent=fmt(f.R,Math.abs(f.R)<.01?5:3);
-  $("c-value").textContent=fmt(f.C,0);$("tau-value").textContent=fmt(f.R*f.C/60,1);
+  $("c-value").textContent=fmt(f.C,0);$("tau-value").textContent=fmt(f.tau/60,f.tau<6?4:1);
   $("mae").textContent=fmt(f.mae,2)+" °C";$("max-error").textContent=fmt(f.max,2)+" °C";
   $("point-count").textContent=fmt(f.data.samples.length,0);
-  $("status-pill").textContent=demo?"示範資料":"已擬合";drawChart(f);assessment(f);
+  $("status-pill").textContent=f.R===null?"僅估 τ":demo?"示範資料":"已擬合";drawChart(f);assessment(f);
+}
+function invalidateFit(){
+  lastFit=null;
+  for(const id of ["r-value","c-value","tau-value","mae","max-error","point-count"])$(id).textContent="—";
+  $("status-pill").textContent="待擬合";
+  $("chart").replaceChildren();
+  $("assessment").textContent="請重新擬合目前資料。";
+  $("assessment").className="assessment";
+  $("error").hidden=true;
 }
 function runFit(){
+  invalidateFit();
   try{$("error").hidden=true;const f=fit(readSamples());renderFit(f)}
   catch(err){$("error").textContent=err.message;$("error").hidden=false}
 }
@@ -240,8 +280,8 @@ function registerWebMCP(){
         if(!input||typeof input.csv!=="string"||input.csv.length>1_000_000)throw new Error("csv 必須是文字且長度低於 1 MB");
         const previous=$("data-text").value;
         $("data-text").value=input.csv;populateMaps();
-        try{const data=readSamples();const f=fit(data);demo=false;renderFit(f);$("error").hidden=true;return {R_th_K_per_W:f.R,C_th_J_per_K:f.C,mae_C:f.mae,points:data.samples.length}}
-        catch(e){$("data-text").value=previous;populateMaps();throw e}
+        try{const data=readSamples();const f=fit(data);demo=false;renderFit(f);$("error").hidden=true;return {tau_s:f.tau,mode:f.R===null?"tau-only":"rc",R_th_K_per_W:f.R,C_th_J_per_K:f.C,mae_C:f.mae,points:data.samples.length}}
+        catch(e){$("data-text").value=previous;populateMaps();invalidateFit();throw e}
       }
     });
     Promise.resolve(result).catch(()=>{});
@@ -252,9 +292,13 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("scope").addEventListener("change",updateScope);updateScope();
   for(const id of ["cell-count","cell-mass","cell-cp"])$(id).addEventListener("input",updateBom);
   $("add-part").addEventListener("click",()=>addPart());
-  $("data-text").addEventListener("input",()=>{demo=false;populateMaps(true)});
+  for(const id of ["map-time","map-temp","map-heat","map-ambient","ambient-constant","heat-constant","heat-start","heat-stop","data-text"]){
+    $(id).addEventListener("input",()=>{demo=false;invalidateFit()});
+  }
+  $("data-text").addEventListener("input",()=>populateMaps(true));
   $("csv-file").addEventListener("change",async ev=>{
     const file=ev.target.files?.[0];if(!file)return;
+    invalidateFit();
     if(file.size>1_000_000){$("error").textContent="檔案大於 1 MB，請先降低取樣頻率";$("error").hidden=false;return}
     $("data-text").value=await file.text();$("file-name").textContent=file.name;demo=false;populateMaps();$("error").hidden=true;
   });

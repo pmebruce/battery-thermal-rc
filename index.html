@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="電池熱 RC">
   <link rel="stylesheet" href="./style.css">
-  <script defer src="./app.js"></script>
+  <script defer src="./app.js?v=2.1"></script>
 <style id="toolbox-typography-v2">
 /* Toolbox typography v2: original tools 11/12 reading scale, compact calculation notes. */
 :root,html{font-size:18px!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -121,7 +121,7 @@ header.tool-hero h1{font-size:25px!important}
             <label>停止 <small>s</small><input id="heat-stop" type="number" min="0" step="any" value="3700"></label>
             <label>若無環境欄：固定溫度 <small>°C</small><input id="ambient-constant" type="number" step="any" value="20"></label>
           </div>
-          <p class="hint">heat_W 是淨發熱功率（可為負），不是充放電電功率。無此欄時使用上方的固定功率區間。</p>
+          <p class="hint">heat_W 是淨發熱功率（可為負），不是充放電電功率。每筆功率作用至下一筆時間，最後一筆不計。無此欄時使用固定脈衝。純冷卻請填 0 W，僅估時間常數 τ。</p>
           <div class="data-actions"><button id="fit-button" class="primary-button" type="button">擬合實測曲線</button><span id="data-count" aria-live="polite"></span></div>
           <p class="error" id="error" role="alert" hidden></p>
         </section>
