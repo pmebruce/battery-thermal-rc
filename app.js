@@ -180,7 +180,7 @@ function svgEl(tag,attrs,text){
 }
 function drawChart(result){
   const svg=$("chart");svg.replaceChildren();
-  const samples=result.data.samples, w=720,h=330,L=58,R=18,T=20,B=40;
+  const samples=result.data.samples, w=360,h=280,L=67,R=36,T=39,B=58;
   let ymin=Math.min(...samples.map(x=>x.y),...result.model),ymax=Math.max(...samples.map(x=>x.y),...result.model);
   const pad=Math.max(1.5,(ymax-ymin)*.12);ymin-=pad;ymax+=pad;
   const tmin=samples[0].t,tmax=samples.at(-1).t;
@@ -189,13 +189,14 @@ function drawChart(result){
   for(let k=0;k<=4;k++){
     const yy=T+(h-T-B)*k/4, val=ymax-(ymax-ymin)*k/4;
     svg.appendChild(svgEl("line",{x1:L,x2:w-R,y1:yy,y2:yy,stroke:"#e5edf0","stroke-width":1}));
-    svg.appendChild(svgEl("text",{x:L-9,y:yy+4,"text-anchor":"end",fill:"#7b929e","font-size":12},fmt(val,1)));
+    svg.appendChild(svgEl("text",{x:L-9,y:yy+4,"text-anchor":"end",fill:"#355266","font-size":16},fmt(val,1)));
   }
   for(let k=0;k<=4;k++){
     const xx=L+(w-L-R)*k/4,tt=tmin+(tmax-tmin)*k/4;
-    svg.appendChild(svgEl("text",{x:xx,y:h-12,"text-anchor":"middle",fill:"#7b929e","font-size":12},fmt(tt/60,0)));
+    svg.appendChild(svgEl("text",{x:xx,y:h-35,"text-anchor":"middle",fill:"#355266","font-size":16},String(+(tt/60).toPrecision(4))));
   }
-  svg.appendChild(svgEl("text",{x:w-15,y:h-12,"text-anchor":"end",fill:"#66818e","font-size":12},"min"));
+  svg.appendChild(svgEl("text",{x:w/2,y:h-9,"text-anchor":"middle",fill:"#355266","font-size":16},"時間 min"));
+  svg.appendChild(svgEl("text",{x:12,y:22,fill:"#355266","font-size":16},"溫度 °C"));
   const path=vals=>vals.map((v,i)=>(i?"L":"M")+x(samples[i].t).toFixed(2)+" "+y(v).toFixed(2)).join(" ");
   svg.appendChild(svgEl("path",{d:path(samples.map(s=>s.y)),fill:"none",stroke:"#2184a5","stroke-width":2.8,"stroke-linecap":"round","stroke-linejoin":"round"}));
   svg.appendChild(svgEl("path",{d:path(result.model),fill:"none",stroke:"#ea8e54","stroke-width":2.7,"stroke-dasharray":"8 5","stroke-linecap":"round","stroke-linejoin":"round"}));

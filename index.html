@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="電池熱 RC">
   <link rel="stylesheet" href="./style.css">
-  <script defer src="./app.js?v=2.1"></script>
+  <script defer src="./app.js?v=2.2"></script>
 <style id="toolbox-typography-v2">
 /* Toolbox typography v2: original tools 11/12 reading scale, compact calculation notes. */
 :root,html{font-size:18px!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -132,7 +132,7 @@ header.tool-hero h1{font-size:25px!important}
           <div class="panel-header"><div><span class="eyebrow">03 / 擬合結果</span><h2 id="result-heading">一階熱 RC</h2></div><span id="status-pill" class="status-pill">示範資料</span></div>
           <div class="metrics"><div class="metric"><span>等效熱阻 R<sub>th</sub></span><strong id="r-value">—</strong><small>K/W</small></div><div class="metric"><span>等效熱容 C<sub>th</sub></span><strong id="c-value">—</strong><small>J/K</small></div><div class="metric"><span>時間常數 τ</span><strong id="tau-value">—</strong><small>min</small></div></div>
           <div class="chart-top"><h3>溫度響應</h3><div class="legend"><span><i class="dot measured"></i>實測</span><span><i class="dot model"></i>模型</span></div></div>
-          <div class="chart-wrap"><svg id="chart" viewBox="0 0 720 330" preserveAspectRatio="xMidYMid meet" role="img" aria-label="實測與一階熱 RC 預測溫度隨時間變化"></svg></div>
+          <div class="chart-wrap"><svg id="chart" viewBox="0 0 360 280" preserveAspectRatio="xMidYMid meet" role="img" aria-label="實測與一階熱 RC 預測溫度隨時間變化"></svg></div>
           <div class="fit-stats"><div><span>平均絕對誤差</span><strong id="mae">—</strong></div><div><span>最大誤差</span><strong id="max-error">—</strong></div><div><span>資料點數</span><strong id="point-count">—</strong></div></div>
           <div id="assessment" class="assessment"></div>
         </section>
